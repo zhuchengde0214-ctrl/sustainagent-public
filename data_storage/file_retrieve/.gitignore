@@ -1,0 +1,5 @@
+# ChromaDB data — managed by create_db.py, not version-controlled
+chroma/
+
+# PDF uploads — drop files here locally before running create_db.py
+upload_files/*.pdf

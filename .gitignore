@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# OS
+Thumbs.db
+
+# Secrets / env files
+.env
+.env.*
+!.env.example
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Build / coverage
+build/
+dist/
+*.egg
+.coverage
+htmlcov/
+
+# Logs
+*.log
+
+# Eval outputs
+evals/results/
+
+# Data pipeline outputs (PDF → Markdown artifacts)
+Data_pipeline/data_output/
+Data_pipeline/archive/
+
+# Runtime-generated ChromaDB files are tracked intentionally (seed data).
+# Comment the next line in if you prefer to rebuild ChromaDB from PDFs on each clone.
+# data_storage/*/chroma/

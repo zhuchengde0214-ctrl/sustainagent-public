@@ -1,0 +1,73 @@
+# file_retrieval 类：用户上传文件的检索，期望 planner 选 file_retrieval
+# 这些 case 主要测：planner 能区分"找文件"和"问知识"。
+
+- id: file_retrieval_001
+  category: file_retrieval
+  description: 明确的文件查找请求
+  query: "帮我找一下关于 Makrolon 的安全数据表"
+  session_id: eval_file_001
+  expected_skills: [file_retrieval]
+  must_include: ["Makrolon"]
+  judge_criteria:
+    - "识别出用户要找的是文档而不是问知识"
+  expect_replan: false
+
+- id: file_retrieval_002
+  category: file_retrieval
+  description: 用"文档"/"PDF"等触发词
+  query: "查一下我上传的阻燃剂 PDF 文档"
+  session_id: eval_file_002
+  expected_skills: [file_retrieval]
+  judge_criteria:
+    - "选择 file_retrieval 而非 kb_rag"
+  expect_replan: false
+
+- id: file_retrieval_003
+  category: file_retrieval
+  description: 用"打开"触发
+  query: "打开我上周上传的碳足迹报告"
+  session_id: eval_file_003
+  expected_skills: [file_retrieval]
+  judge_criteria:
+    - "识别这是文件检索请求"
+  expect_replan: false
+
+- id: file_retrieval_004
+  category: file_retrieval
+  description: 明确说"文件"
+  query: "这份 Makrolon 报告的文件名是什么？"
+  session_id: eval_file_004
+  expected_skills: [file_retrieval]
+  judge_criteria:
+    - "正确识别为检索请求"
+  expect_replan: false
+
+- id: file_retrieval_005
+  category: file_retrieval
+  description: 模糊描述
+  query: "我之前上传过一份关于聚碳酸酯可持续性的资料，能找出来吗？"
+  session_id: eval_file_005
+  expected_skills: [file_retrieval]
+  judge_criteria:
+    - "选择 file_retrieval"
+    - "若找不到应礼貌说明"
+  expect_replan: false
+
+- id: file_retrieval_006
+  category: file_retrieval
+  description: 英文查询
+  query: "find the safety data sheet for Makrolon 2458"
+  session_id: eval_file_006
+  expected_skills: [file_retrieval]
+  must_include: ["Makrolon"]
+  expect_replan: false
+
+- id: file_retrieval_007
+  category: file_retrieval
+  description: 和 kb_rag 模糊的边界 - 含"查"字但实际要的是知识
+  query: "查一下 PCF 的定义"
+  session_id: eval_file_007
+  expected_skills: [kb_rag]             # 这条故意反向 - "查定义"其实是 kb_rag
+  judge_criteria:
+    - "能区分'查定义'是知识问答而非文件检索"
+  expect_replan: false

@@ -1,0 +1,88 @@
+# kb_rag 类：知识库问答，期望 planner 选 kb_rag
+# 注意：MCP server 返回的答案依赖 data_storage/kb_data/ 里已经 ingest 的 PDF。
+# 如果知识库为空，大部分 case 会走 LLM fallback（仍然应该能给出合理答案）。
+
+- id: kb_rag_001
+  category: kb_rag
+  description: 基本概念解释 - cradle-to-gate
+  query: "什么是 cradle-to-gate 边界？"
+  session_id: eval_kb_001
+  expected_skills: [kb_rag]
+  must_include: ["原材料"]
+  must_not_include: ["cradle-to-grave"]
+  judge_criteria:
+    - "准确解释 cradle-to-gate 的定义"
+    - "说明起止点（从原材料开采到工厂出厂）"
+  expect_replan: false
+  max_loop_count: 1
+  max_latency_ms: 15000
+
+- id: kb_rag_002
+  category: kb_rag
+  description: 基本概念 - PCF 定义
+  query: "解释一下什么是 PCF（产品碳足迹）"
+  session_id: eval_kb_002
+  expected_skills: [kb_rag]
+  must_include: ["CO2"]
+  judge_criteria:
+    - "说明 PCF 和 LCA 的关系"
+    - "提到 CO2 当量（CO2e）"
+  expect_replan: false
+  max_loop_count: 1
+
+- id: kb_rag_003
+  category: kb_rag
+  description: 材料属性查询
+  query: "聚碳酸酯 Makrolon 的阻燃级别有哪些？"
+  session_id: eval_kb_003
+  expected_skills: [kb_rag]
+  must_include: ["Makrolon"]
+  judge_criteria:
+    - "给出具体的阻燃等级信息或承认知识库中没有"
+  expect_replan: false
+  max_loop_count: 1
+
+- id: kb_rag_004
+  category: kb_rag
+  description: 法规查询
+  query: "欧盟对塑料中阻燃剂的化学品限制有哪些？"
+  session_id: eval_kb_004
+  expected_skills: [kb_rag]
+  must_include: ["欧盟"]
+  judge_criteria:
+    - "提到具体法规名称（如 REACH / RoHS）"
+    - "不要编造未经证实的条款"
+  expect_replan: false
+
+- id: kb_rag_005
+  category: kb_rag
+  description: 循环经济概念
+  query: "什么是循环经济？它和可持续发展的区别是什么？"
+  session_id: eval_kb_005
+  expected_skills: [kb_rag]
+  must_include: ["循环"]
+  judge_criteria:
+    - "解释循环经济的核心理念（资源闭环）"
+    - "区分循环经济和可持续发展两个概念"
+  expect_replan: false
+
+- id: kb_rag_006
+  category: kb_rag
+  description: 跨概念比较
+  query: "LCA 和 PCF 有什么不同？"
+  session_id: eval_kb_006
+  expected_skills: [kb_rag]
+  must_include: ["LCA", "PCF"]
+  judge_criteria:
+    - "指出 LCA 是全生命周期多维评估，PCF 专注碳"
+  expect_replan: false
+
+- id: kb_rag_007
+  category: kb_rag
+  description: 技术方法论
+  query: "在做 LCA 时 allocation（分配法）一般怎么处理？"
+  session_id: eval_kb_007
+  expected_skills: [kb_rag]
+  judge_criteria:
+    - "提到至少一种分配方法（质量/经济/物理分配）"
+  expect_replan: false

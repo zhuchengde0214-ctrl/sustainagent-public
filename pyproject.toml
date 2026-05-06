@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sustainagent"
+version = "0.1.0"
+description = "Autonomous sustainability agent: LCA/PCF, KB RAG, business metrics"
+requires-python = ">=3.10"
+dependencies = [
+    "langgraph>=0.2",
+    "transformers>=4.40",
+    "torch>=2.2",
+    "boto3>=1.34",
+    "fastmcp>=2.0",
+    "fastapi>=0.100",
+    "uvicorn>=0.20",
+    "pyyaml>=6.0",
+    "tinydb>=4.8",
+    "numpy>=1.24",
+    "rank-bm25>=0.2",
+    "chromadb>=1.5",
+]
+
+[project.scripts]
+sustainagent-server = "sustainagent.mcp.server:mcp.run"
+sustainagent-api    = "uvicorn:main"
+
+[tool.setuptools.packages.find]
+where   = ["."]
+include = ["sustainagent*"]
+exclude = [
+    "Data*",
+    "Data_pipeline*",
+    "data_storage*",
+    ".venv*",
+    "*__pycache__*",
+]
+
+[tool.setuptools.package-data]
+"sustainagent.skills" = ["definitions/*.md"]

@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+dist/
+build/
+
+# Data (mounted as volume at runtime)
+data_storage/
+
+# Pipeline scripts (not needed in container)
+Data/
+Data_pipeline/
+
+# Dev / IDE
+.git/
+.vscode/
+.env
+*.log

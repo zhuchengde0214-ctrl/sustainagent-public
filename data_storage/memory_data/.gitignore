@@ -1,0 +1,5 @@
+# ChromaDB data — written at runtime by the app, not version-controlled
+chroma/
+
+# Legacy JSON stores
+*.json

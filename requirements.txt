@@ -1,0 +1,43 @@
+# ============================================================
+# SustainAgent — Python dependencies
+# Covers: main_node  +  kb_rag  +  mcp_servers (all peer modules)
+#
+# Install:
+#   pip install -r main_node/requirements.txt
+# ============================================================
+
+# ── Graph orchestration (main_node) ─────────────────────────
+langgraph>=0.2
+
+# ── Legacy fallback classifier (router_node — NOT in active graph) ──
+# Used only if planner_node Bedrock LLM call fails entirely.
+# Can be omitted if running Bedrock-only (saves ~2 GB install).
+transformers>=4.40
+torch>=2.2                   # required by transformers pipeline
+
+# ── AWS / Bedrock ────────────────────────────────────────────
+# Used by: planner, evaluator, executor fallback,
+#          bedrock_embed.py (Cohere embed-multilingual-v3),
+#          ranker.py (Cohere rerank-v3-5),
+#          mcp_servers/sustainagent_server.py
+boto3>=1.34
+
+# ── MCP client + server (exe_node / mcp_servers) ────────────
+fastmcp>=2.0
+
+# ── Skill loader (YAML front-matter parsing) ────────────────
+pyyaml>=6.0
+
+# ── Persistence (session memory + kb_rag document store) ────
+chromadb>=1.5.7
+
+# ── kb_rag Ranker — three-stage retrieval funnel ─────────────
+numpy>=1.24                  # Stage 2: cosine-sim on stored embeddings
+rank-bm25>=0.2               # Stage 1: BM25 sparse recall (top-100)
+                             #   corpus = content + filename_stem tokens
+                             #   → filename queries (e.g. "ChemX") surface correct doc
+# Stage 3: Cohere Rerank v3.5 via boto3 (no extra package needed)
+
+# ── Web API (FastAPI + Uvicorn) ─────────────────────────────
+fastapi>=0.100
+uvicorn>=0.20

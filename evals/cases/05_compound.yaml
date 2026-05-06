@@ -1,0 +1,83 @@
+# compound 类：复合 query，期望 planner 输出多步 plan。
+
+- id: compound_001
+  category: compound
+  description: 先解释概念再计算
+  query: "解释一下 PCF 是什么，然后计算 Makrolon 的 PCF"
+  session_id: eval_cmp_001
+  expected_skills: [kb_rag, lca_pcr]
+  must_include: ["PCF", "Makrolon"]
+  judge_criteria:
+    - "plan 至少有两步"
+    - "两步顺序正确：先解释后计算"
+  expect_replan: false
+  max_loop_count: 1
+  max_latency_ms: 20000
+
+- id: compound_002
+  category: compound
+  description: 找文档并解释
+  query: "找一下 Makrolon 的安全数据表，然后解释里面提到的阻燃机制"
+  session_id: eval_cmp_002
+  expected_skills: [file_retrieval, kb_rag]
+  judge_criteria:
+    - "第一步找文档，第二步做知识问答"
+    - "顺序不能颠倒"
+  expect_replan: false
+
+- id: compound_003
+  category: compound
+  description: 概念 + 法规组合
+  query: "什么是 LCA？欧盟对 LCA 报告有哪些要求？"
+  session_id: eval_cmp_003
+  expected_skills: [kb_rag, kb_rag]      # 两次知识问答也算合理
+  must_include: ["LCA"]
+  judge_criteria:
+    - "plan 至少有一步 kb_rag；两步也可接受"
+  expect_replan: false
+
+- id: compound_004
+  category: compound
+  description: 三步操作
+  query: "先找 Makrolon 的安全数据表，然后解释 cradle-to-gate，最后计算 Makrolon 的 PCF"
+  session_id: eval_cmp_004
+  expected_skills: [file_retrieval, kb_rag, lca_pcr]
+  judge_criteria:
+    - "plan 有三步且顺序正确"
+  expect_replan: false
+  max_loop_count: 2
+  max_latency_ms: 30000
+
+- id: compound_005
+  category: compound
+  description: 用 and 连接
+  query: "比较 Makrolon 和 Lexan，并算一下 Makrolon 的 PCF"
+  session_id: eval_cmp_005
+  expected_skills: [kb_rag, lca_pcr]
+  must_include: ["Makrolon"]
+  judge_criteria:
+    - "plan 至少有 kb_rag + lca_pcr 两步"
+  expect_replan: false
+
+- id: compound_006
+  category: compound
+  description: 相同 skill 不同参数
+  query: "计算 cradle-to-gate 和 cradle-to-grave 下 Makrolon 的 PCF"
+  session_id: eval_cmp_006
+  expected_skills: [lca_pcr, lca_pcr]    # 两次 lca_pcr，boundary 不同
+  must_include: ["Makrolon"]
+  judge_criteria:
+    - "plan 至少覆盖两种 boundary 的计算"
+  expect_replan: false
+
+- id: compound_007
+  category: compound
+  description: 长复合句
+  query: "什么是循环经济？Makrolon 在循环经济框架下的表现如何？最后给我找一份相关的 PDF 资料"
+  session_id: eval_cmp_007
+  expected_skills: [kb_rag, kb_rag, file_retrieval]
+  judge_criteria:
+    - "plan 至少三步"
+    - "包含一次 file_retrieval"
+  expect_replan: false
+  max_loop_count: 2

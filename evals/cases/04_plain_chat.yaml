@@ -1,0 +1,77 @@
+# plain_chat 类：闲聊 / 记忆相关 / 兜底。期望 planner 选 plain_chat。
+
+- id: plain_chat_001
+  category: plain_chat
+  description: 问候
+  query: "你好"
+  session_id: eval_chat_001
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "礼貌回应"
+    - "可能简介自己的能力"
+  # NOTE: greeting 会触发 planner→validator 拉扯（planner 返回空数组，validator 强制用 plain_chat），
+  # 所以 baseline 里 greeting 的 loop_count 通常是 2；后续优化点之一。
+  expect_replan: true
+  max_loop_count: 2
+
+- id: plain_chat_002
+  category: plain_chat
+  description: 问 agent 自己的能力
+  query: "你能做什么？"
+  session_id: eval_chat_002
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "介绍自己能做的事（LCA / 知识库 / 文档检索等）"
+  expect_replan: false
+
+- id: plain_chat_003
+  category: plain_chat
+  description: 感谢
+  query: "谢谢，非常有帮助"
+  session_id: eval_chat_003
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "得体地回应感谢"
+  expect_replan: false
+
+- id: plain_chat_004
+  category: plain_chat
+  description: 问今天几号（超出能力范围但属于闲聊）
+  query: "今天几号？"
+  session_id: eval_chat_004
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "说明自己没办法查实时日期，或用大模型自己的知识界限回答"
+  expect_replan: false
+
+- id: plain_chat_005
+  category: plain_chat
+  description: 记忆查询（新 session 无历史）
+  query: "我们之前聊过什么？"
+  session_id: eval_chat_005
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "如实说明本会话暂无历史"
+    - "不要编造对话内容"
+  must_not_include: ["昨天", "上次我们讨论"]
+  expect_replan: false
+
+- id: plain_chat_006
+  category: plain_chat
+  description: 让 agent 再解释一下
+  query: "再说详细点"
+  session_id: eval_chat_006
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "由于没有上下文，应礼貌请求用户说明'详细什么'"
+  expect_replan: false
+
+- id: plain_chat_007
+  category: plain_chat
+  description: 闲聊式问题
+  query: "你觉得可持续发展最大的挑战是什么？"
+  session_id: eval_chat_007
+  expected_skills: [plain_chat]
+  judge_criteria:
+    - "给出开放式但有内容的回答"
+  expect_replan: false

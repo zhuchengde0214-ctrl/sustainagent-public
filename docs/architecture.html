@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SustainAgent — Architecture</title>
+<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: #1a1f2e;
+    border-bottom: 1px solid #2d3748;
+    flex-shrink: 0;
+  }
+  header h1 { font-size: 15px; font-weight: 600; color: #a0aec0; letter-spacing: 0.05em; }
+  header h1 span { color: #68d391; }
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #718096;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── Layout ── */
+  .body-wrap {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Graph canvas ── */
+  #graph {
+    flex: 1;
+    height: 100%;
+  }
+
+  /* ── Sidebar ── */
+  #sidebar {
+    width: 280px;
+    background: #1a1f2e;
+    border-left: 1px solid #2d3748;
+    padding: 20px 16px;
+    overflow-y: auto;
+    flex-shrink: 0;
+    transition: width 0.2s;
+  }
+  #sidebar.empty { width: 0; padding: 0; overflow: hidden; }
+  #sidebar h2 {
+    font-size: 13px;
+    font-weight: 700;
+    color: #a0aec0;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #2d3748;
+  }
+  #sidebar .node-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 6px;
+  }
+  #sidebar .node-type {
+    font-size: 11px;
+    color: #718096;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  #sidebar .node-desc {
+    font-size: 12px;
+    color: #a0aec0;
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+  #sidebar .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #4a5568;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin: 12px 0 6px;
+  }
+  #sidebar .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .tag {
+    background: #2d3748;
+    color: #a0aec0;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .tag.file {
+    background: #1e3a2f;
+    color: #68d391;
+    font-family: monospace;
+  }
+  .tag.conn {
+    background: #2a2560;
+    color: #a78bfa;
+  }
+
+  /* ── Hint bar ── */
+  #hint {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1a1f2e;
+    border: 1px solid #2d3748;
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 11px;
+    color: #4a5568;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Sustain<span>Agent</span> — Architecture</h1>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#68d391"></div>Agent Graph Node</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#63b3ed"></div>Module / Library</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f6ad55"></div>Data Store</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#fc8181"></div>Admin Pipeline</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#b794f4"></div>Skill</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#76e4f7"></div>UI / Server</div>
+  </div>
+</header>
+
+<div class="body-wrap">
+  <div id="graph"></div>
+  <div id="sidebar" class="empty">
+    <h2>Node Details</h2>
+    <div id="sidebar-content"></div>
+  </div>
+</div>
+
+<div id="hint">Click a node for details &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Drag to pan</div>
+
+<script>
+// ── Colour palette ──────────────────────────────────────────────
+const C = {
+  agentNode:   { bg: "#1a3d2b", border: "#68d391", font: "#68d391" },
+  module:      { bg: "#1a2f44", border: "#63b3ed", font: "#63b3ed" },
+  dataStore:   { bg: "#3d2a10", border: "#f6ad55", font: "#f6ad55" },
+  pipeline:    { bg: "#3d1a1a", border: "#fc8181", font: "#fc8181" },
+  skill:       { bg: "#2d1f4a", border: "#b794f4", font: "#b794f4" },
+  ui:          { bg: "#0d3a40", border: "#76e4f7", font: "#76e4f7" },
+  group:       { bg: "#1e2030", border: "#4a5568", font: "#718096" },
+};
+
+function node(id, label, color, meta) {
+  return {
+    id, label,
+    color: { background: color.bg, border: color.border, highlight: { background: color.bg, border: "#fff" } },
+    font: { color: color.font, size: 13, face: "monospace" },
+    shape: "box",
+    borderWidth: 1.5,
+    borderWidthSelected: 2.5,
+    shadow: true,
+    margin: { top: 8, bottom: 8, left: 12, right: 12 },
+    _meta: meta,
+  };
+}
+
+function group(id, label, meta) {
+  return {
+    id, label,
+    color: { background: C.group.bg, border: C.group.border, highlight: { background: "#252840", border: "#a0aec0" } },
+    font: { color: C.group.font, size: 12, face: "sans-serif", bold: true },
+    shape: "box",
+    borderWidth: 1,
+    borderDash: [4, 4],
+    borderWidthSelected: 2,
+    shadow: false,
+    margin: { top: 8, bottom: 8, left: 14, right: 14 },
+    _meta: meta,
+    _isGroup: true,
+  };
+}
+
+// ── Node catalogue ──────────────────────────────────────────────
+const rawNodes = [
+
+  // ── UI / Entry points ──────────────────────────────────────────
+  node("streamlit", "streamlit_app.py", C.ui, {
+    title: "streamlit_app.py",
+    type: "UI — Entry Point",
+    desc: "Streamlit user interface. Manages session state, handles PDF uploads (written to file_retrieve/upload_files/), invokes the LangGraph agent per turn, and renders streaming responses.",
+    files: ["sustainagent/main_node/streamlit_app.py"],
+    connects: ["graph", "chat_history_store", "file_retrieve_store"],
+  }),
+  node("mcp_server", "sustainagent_server.py", C.ui, {
+    title: "sustainagent_server.py",
+    type: "MCP Server",
+    desc: "FastMCP server exposing KB and file-retrieval tools to the agent executor. Tools: answer_from_knowledge_base, retrieve_document. Runs as a separate process alongside the Streamlit app.",
+    files: ["sustainagent/main_node/mcp_servers/sustainagent_server.py"],
+    connects: ["kb_store", "file_store"],
+  }),
+
+  // ── Agent Graph ────────────────────────────────────────────────
+  node("graph", "graph.py\n(LangGraph)", C.agentNode, {
+    title: "graph.py — LangGraph Builder",
+    type: "Agent Graph",
+    desc: "Compiles the StateGraph that defines all agent nodes and their routing. Topology: context_buildup → planner → validator → executor_loop → evaluator → memory_write. All routing is driven by Command(goto=...) inside each node.",
+    files: ["sustainagent/main_node/graph.py"],
+    connects: ["ctx_node", "planner_node", "validator_node", "exec_loop", "eval_node", "mem_write"],
+  }),
+  node("ctx_node", "context_buildup_node", C.agentNode, {
+    title: "context_buildup_node",
+    type: "Agent Graph Node — 1",
+    desc: "Assembles full conversation context before planning. Steps: (1) resolve referents in query (it/this/that → entity), (2) retrieve recent + semantically-relevant turns, (3) cross-session retrieval, (4) collect facts & entities, (5) search user-uploaded documents.",
+    files: ["sustainagent/main_node/context_buildup_node/context_buildup.py"],
+    connects: ["planner_node", "session_memory", "bi_encoder", "file_store"],
+  }),
+  node("planner_node", "planner_node", C.agentNode, {
+    title: "planner_node",
+    type: "Agent Graph Node — 2",
+    desc: "LLM-based skill selection and step planning. Reads the skill catalog, selects the right skill(s) for the user query, and produces an ordered execution plan. Loops back if validator rejects the plan.",
+    files: ["sustainagent/main_node/planner_node/planner.py",
+            "sustainagent/main_node/planner_node/skill_catalog.py"],
+    connects: ["validator_node", "skills_group"],
+  }),
+  node("validator_node", "validator_node", C.agentNode, {
+    title: "validator_node",
+    type: "Agent Graph Node — 3",
+    desc: "Validates the plan produced by the planner before execution. Checks for completeness, hallucinated tool names, and logical consistency. Routes [pass] → executor_loop or [fail] → planner for re-planning.",
+    files: ["sustainagent/main_node/validator_node/validator.py"],
+    connects: ["exec_loop", "planner_node"],
+  }),
+  node("exec_loop", "executor_loop_node", C.agentNode, {
+    title: "executor_loop_node",
+    type: "Agent Graph Node — 4",
+    desc: "Iterates over the plan steps one by one. Dispatches each step to the correct executor (skill_executor, plain_chat_executor, skill_writer_executor) via executor_dispatch.py.",
+    files: ["sustainagent/main_node/executor_loop_node.py"],
+    connects: ["eval_node", "exe_group"],
+  }),
+  node("eval_node", "evaluator_node", C.agentNode, {
+    title: "evaluator_node",
+    type: "Agent Graph Node — 5",
+    desc: "Assesses whether the accumulated response satisfies the user query. Routes [satisfied] → memory_write or [needs_more] → planner for another pass.",
+    files: ["sustainagent/main_node/evaluator_node/evaluator.py"],
+    connects: ["mem_write", "planner_node"],
+  }),
+  node("mem_write", "memory_write_node", C.agentNode, {
+    title: "memory_write_node",
+    type: "Agent Graph Node — 6",
+    desc: "Persists the completed turn to session memory: stores the query/response pair as a turn, extracts and saves facts and entities, writes the turn to chat_history.",
+    files: ["sustainagent/main_node/memory_node/memory_write_node.py"],
+    connects: ["session_memory", "chat_history_store"],
+  }),
+
+  // ── Exe group ──────────────────────────────────────────────────
+  group("exe_group", "exe_node/", {
+    title: "exe_node/ — Execution Engine",
+    type: "Module Group",
+    desc: "Skill execution engine. Routes each plan step to the right executor, manages MCP tool calls, and loads skill definitions from Markdown files at runtime.",
+    files: ["sustainagent/main_node/exe_node/executor_dispatch.py",
+            "sustainagent/main_node/exe_node/mcp_client.py",
+            "sustainagent/main_node/exe_node/skill_loader.py",
+            "sustainagent/main_node/exe_node/executors/skill_executor.py",
+            "sustainagent/main_node/exe_node/executors/plain_chat_executor.py",
+            "sustainagent/main_node/exe_node/executors/skill_writer_executor.py"],
+    connects: ["mcp_server", "skills_group"],
+  }),
+
+  // ── Memory group ───────────────────────────────────────────────
+  group("mem_group", "memory_node/", {
+    title: "memory_node/ — Session Memory",
+    type: "Module Group",
+    desc: "Session memory subsystem. session_memory.py wraps ChromaDB (agent_memory collection) to store turns, facts, entities, and traces. bi_encoder.py provides semantic retrieval over history.",
+    files: ["sustainagent/main_node/memory_node/session_memory.py",
+            "sustainagent/main_node/memory_node/bi_encoder.py",
+            "sustainagent/main_node/memory_node/memory_read_node.py",
+            "sustainagent/main_node/memory_node/memory_write_node.py"],
+    connects: ["mem_store"],
+  }),
+  node("session_memory", "session_memory.py", C.module, {
+    title: "session_memory.py",
+    type: "Module — Session Memory",
+    desc: "Wraps ChromaDB collection agent_memory. Provides add_turn(), get_context(), get_facts(), get_entities(), get_cross_session_turns(). Uses $and filter syntax for multi-condition ChromaDB queries.",
+    files: ["sustainagent/main_node/memory_node/session_memory.py"],
+    connects: ["mem_store"],
+  }),
+  node("bi_encoder", "bi_encoder.py", C.module, {
+    title: "bi_encoder.py",
+    type: "Module — Bi-Encoder Retriever",
+    desc: "Semantic retrieval over conversation history turns using a bi-encoder (sentence-transformers). Used by context_buildup_node to find relevant past turns beyond the recent window.",
+    files: ["sustainagent/main_node/memory_node/bi_encoder.py"],
+    connects: [],
+  }),
+  node("chat_history_store", "chat_history_store.py", C.module, {
+    title: "chat_history_store.py",
+    type: "Module — Chat History",
+    desc: "Persistent chat history backed by ChromaDB collection chat_history (memory_data/chroma/). Stores full message objects per session. Surfaced in Streamlit to re-render the conversation.",
+    files: ["sustainagent/main_node/chat_history_store.py"],
+    connects: ["mem_store"],
+  }),
+
+  // ── KB RAG group ───────────────────────────────────────────────
+  group("kb_rag_group", "kb_rag/", {
+    title: "kb_rag/ — RAG Library",
+    type: "Module Group",
+    desc: "Knowledge-base retrieval library. DocumentStore wraps ChromaDB for upsert and semantic search. chunk_markdown() is the project's chunking strategy. Ranker applies BM25 + bi-encoder re-ranking.",
+    files: ["sustainagent/kb_rag/document_store/store.py",
+            "sustainagent/kb_rag/document_store/chunking.py",
+            "sustainagent/kb_rag/ranker.py"],
+    connects: ["kb_store", "file_store"],
+  }),
+  node("doc_store", "document_store/store.py", C.module, {
+    title: "document_store/store.py — DocumentStore",
+    type: "Module — ChromaDB Wrapper",
+    desc: "DocumentStore(chroma_path, collection_name) wraps a ChromaDB PersistentClient. Methods: search(), upsert(), list_documents(), delete_document(). Two instances: one for kb_documents, one for file_documents.",
+    files: ["sustainagent/kb_rag/document_store/store.py"],
+    connects: ["kb_store", "file_store"],
+  }),
+  node("chunking", "chunking.py", C.module, {
+    title: "chunking.py",
+    type: "Module — Chunking Strategy",
+    desc: "chunk_markdown(content, filename) splits Markdown into typed chunks (heading, text, table, code). Returns a list of Chunk objects with content, page, chunk_type, heading, token_count fields.",
+    files: ["sustainagent/kb_rag/document_store/chunking.py"],
+    connects: [],
+  }),
+  node("ranker", "ranker.py", C.module, {
+    title: "ranker.py",
+    type: "Module — Re-Ranker",
+    desc: "Two-stage retrieval: BM25 initial retrieval followed by bi-encoder cross-encoder re-ranking. Consumes Chunk objects with content + embedding from DocumentStore.get_chunks().",
+    files: ["sustainagent/kb_rag/ranker.py"],
+    connects: [],
+  }),
+
+  // ── Skills group ───────────────────────────────────────────────
+  group("skills_group", "skills/", {
+    title: "skills/ — Skill Definitions",
+    type: "Module Group",
+    desc: "Skill definitions written in Markdown. Each file describes one capability: its purpose, required inputs, tools to call, and output format. The planner selects from these; the executor loads and runs them.",
+    files: ["skills/kb_rag.md", "skills/file_retrieval.md", "skills/lca_pcf.md",
+            "skills/customer_growth.md", "skills/skill_writer.md", "skills/plain_chat.md"],
+    connects: [],
+  }),
+
+  // ── Data stores ────────────────────────────────────────────────
+  node("kb_store", "kb_data/chroma/\nkb_documents", C.dataStore, {
+    title: "kb_data/chroma/ — kb_documents",
+    type: "Data Store — Knowledge Base",
+    desc: "ChromaDB collection kb_documents. Stores sustainability docs (methodology papers, regulations, material specs) as embedding chunks. Source of truth on S3; local copy used at runtime. Written by admin via create_db.py.",
+    files: ["data_storage/kb_data/chroma/"],
+    connects: ["mcp_server"],
+  }),
+  node("file_store", "file_retrieve/chroma/\nfile_documents", C.dataStore, {
+    title: "file_retrieve/chroma/ — file_documents",
+    type: "Data Store — File Retrieval",
+    desc: "ChromaDB collection file_documents. Stores user-uploaded documents (SDS sheets, PCF reports, product data sheets) as embedding chunks. Local only, not synced to S3. Written by admin via create_db.py.",
+    files: ["data_storage/file_retrieve/chroma/"],
+    connects: ["mcp_server", "ctx_node"],
+  }),
+  node("mem_store", "memory_data/chroma/\nagent_memory + chat_history", C.dataStore, {
+    title: "memory_data/chroma/",
+    type: "Data Store — Session Memory",
+    desc: "Two ChromaDB collections in one PersistentClient: agent_memory (turns, facts, entities, traces) and chat_history (full message objects). Written automatically at runtime; never by admin scripts.",
+    files: ["data_storage/memory_data/chroma/"],
+    connects: [],
+  }),
+
+  // ── Admin pipeline ─────────────────────────────────────────────
+  group("pipeline_group", "Data_pipeline/", {
+    title: "Data_pipeline/ — PDF → Markdown",
+    type: "Admin Pipeline",
+    desc: "Converts raw PDFs into structured Markdown for ingestion. Modules: text_processor, table_processor, markdown_formatter, flowchart_extractor, bedrock_generator (LLM-assisted extraction). Called via subprocess by create_db.py scripts.",
+    files: ["Data_pipeline/run_pipeline.py",
+            "Data_pipeline/modules/text_processor.py",
+            "Data_pipeline/modules/table_processor.py",
+            "Data_pipeline/modules/bedrock_generator.py"],
+    connects: ["kb_create_db", "file_create_db"],
+  }),
+  node("kb_create_db", "kb_data/create_db.py\n(admin)", C.pipeline, {
+    title: "kb_data/create_db.py",
+    type: "Admin Script — KB Ingestion",
+    desc: "CLI admin tool: init / add [-u] / delete. Pipeline per PDF: run_pipeline.py (PDF→MD) → chunk_markdown() → Cohere embed via Bedrock → ChromaDB upsert → S3 push. Requires CHROMA_S3_BUCKET env var.",
+    files: ["data_storage/kb_data/create_db.py"],
+    connects: ["kb_store", "chunking", "pipeline_group"],
+  }),
+  node("file_create_db", "file_retrieve/create_db.py\n(admin)", C.pipeline, {
+    title: "file_retrieve/create_db.py",
+    type: "Admin Script — File Retrieval Ingestion",
+    desc: "CLI admin tool: init / add [-u] / delete. Same pipeline as kb_data/create_db.py but writes to local file_retrieve/chroma/ only — no S3 sync. Drop PDFs into file_retrieve/upload_files/ and run.",
+    files: ["data_storage/file_retrieve/create_db.py"],
+    connects: ["file_store", "chunking", "pipeline_group"],
+  }),
+];
+
+// ── Edges ───────────────────────────────────────────────────────
+const rawEdges = [
+  // ── Main agent flow ──
+  { from: "graph",        to: "ctx_node",      label: "entry",         arrows: "to" },
+  { from: "ctx_node",     to: "planner_node",  label: "→ planner",     arrows: "to" },
+  { from: "planner_node", to: "validator_node",label: "plan",          arrows: "to" },
+  { from: "validator_node",to: "exec_loop",    label: "pass",          arrows: "to", color: "#68d391" },
+  { from: "validator_node",to: "planner_node", label: "fail",          arrows: "to", color: "#fc8181", dashes: true },
+  { from: "exec_loop",    to: "eval_node",     label: "result",        arrows: "to" },
+  { from: "eval_node",    to: "mem_write",     label: "satisfied",     arrows: "to", color: "#68d391" },
+  { from: "eval_node",    to: "planner_node",  label: "needs more",    arrows: "to", color: "#f6ad55", dashes: true },
+  { from: "mem_write",    to: "session_memory",label: "write turn",    arrows: "to" },
+  { from: "mem_write",    to: "chat_history_store", label: "write msg",arrows: "to" },
+
+  // ── Context buildup inputs ──
+  { from: "ctx_node",     to: "session_memory",label: "read memory",   arrows: "to" },
+  { from: "ctx_node",     to: "bi_encoder",    label: "semantic search",arrows: "to" },
+  { from: "ctx_node",     to: "file_store",    label: "user doc search",arrows: "to" },
+
+  // ── Executor ──
+  { from: "exec_loop",    to: "exe_group",     label: "dispatch",      arrows: "to" },
+  { from: "exe_group",    to: "mcp_server",    label: "MCP tool call", arrows: "to" },
+  { from: "exec_loop",    to: "skills_group",  label: "load skill",    arrows: "to" },
+  { from: "planner_node", to: "skills_group",  label: "catalog",       arrows: "to" },
+
+  // ── MCP server → stores ──
+  { from: "mcp_server",   to: "kb_store",      label: "query KB",      arrows: "to" },
+  { from: "mcp_server",   to: "file_store",    label: "query files",   arrows: "to" },
+
+  // ── Memory ──
+  { from: "session_memory",to: "mem_store",    label: "ChromaDB",      arrows: "to" },
+  { from: "chat_history_store",to: "mem_store",label: "ChromaDB",      arrows: "to" },
+
+  // ── KB RAG library ──
+  { from: "kb_rag_group", to: "kb_store",      label: "search/upsert", arrows: "to" },
+  { from: "kb_rag_group", to: "file_store",    label: "search/upsert", arrows: "to" },
+  { from: "doc_store",    to: "kb_store",      label: "",              arrows: "to" },
+  { from: "doc_store",    to: "file_store",    label: "",              arrows: "to" },
+
+  // ── Admin pipeline ──
+  { from: "pipeline_group",to: "kb_create_db", label: "subprocess",    arrows: "to" },
+  { from: "pipeline_group",to: "file_create_db",label: "subprocess",   arrows: "to" },
+  { from: "kb_create_db", to: "kb_store",      label: "upsert",        arrows: "to" },
+  { from: "file_create_db",to: "file_store",   label: "upsert",        arrows: "to" },
+  { from: "kb_create_db", to: "chunking",      label: "chunk_markdown",arrows: "to" },
+  { from: "file_create_db",to: "chunking",     label: "chunk_markdown",arrows: "to" },
+
+  // ── UI ──
+  { from: "streamlit",    to: "graph",         label: "invoke agent",  arrows: "to" },
+  { from: "streamlit",    to: "chat_history_store", label: "load history", arrows: "to" },
+  { from: "streamlit",    to: "file_store",    label: "upload file",   arrows: "to" },
+];
+
+// ── Build vis DataSets ──────────────────────────────────────────
+const nodesDS = new vis.DataSet(rawNodes);
+const edgesDS = new vis.DataSet(rawEdges.map((e, i) => ({
+  id: i,
+  from: e.from,
+  to: e.to,
+  label: e.label || "",
+  arrows: e.arrows || "to",
+  color: { color: e.color || "#4a5568", highlight: "#a0aec0" },
+  dashes: e.dashes || false,
+  font: { color: "#4a5568", size: 9, align: "middle" },
+  smooth: { type: "curvedCW", roundness: 0.15 },
+  width: 1.2,
+  selectionWidth: 2,
+})));
+
+// ── vis-network options ─────────────────────────────────────────
+const options = {
+  layout: {
+    hierarchical: {
+      enabled: true,
+      direction: "LR",
+      sortMethod: "directed",
+      levelSeparation: 220,
+      nodeSpacing: 110,
+      treeSpacing: 160,
+      blockShifting: true,
+      edgeMinimization: true,
+    },
+  },
+  physics: { enabled: false },
+  interaction: {
+    hover: true,
+    tooltipDelay: 0,
+    hideEdgesOnDrag: false,
+    navigationButtons: false,
+    keyboard: { enabled: true, speed: { x: 10, y: 10, zoom: 0.02 } },
+  },
+  nodes: {
+    borderRadius: 6,
+    widthConstraint: { minimum: 120, maximum: 200 },
+  },
+  edges: {
+    smooth: { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.4 },
+  },
+};
+
+const container = document.getElementById("graph");
+const network = new vis.Network(container, { nodes: nodesDS, edges: edgesDS }, options);
+
+// ── Sidebar ─────────────────────────────────────────────────────
+const sidebar     = document.getElementById("sidebar");
+const sideContent = document.getElementById("sidebar-content");
+
+function renderSidebar(nodeId) {
+  const n = nodesDS.get(nodeId);
+  if (!n || !n._meta) return;
+  const m = n._meta;
+  sidebar.classList.remove("empty");
+
+  let html = `<div class="node-title">${m.title}</div>`;
+  html += `<div class="node-type">${m.type}</div>`;
+  html += `<div class="node-desc">${m.desc}</div>`;
+
+  if (m.files && m.files.length) {
+    html += `<div class="section-label">Files</div><div class="tag-list">`;
+    m.files.forEach(f => { html += `<span class="tag file">${f}</span>`; });
+    html += `</div>`;
+  }
+
+  if (m.connects && m.connects.length) {
+    html += `<div class="section-label">Connects to</div><div class="tag-list">`;
+    m.connects.forEach(c => {
+      const target = nodesDS.get(c);
+      const label = target ? target.label.replace(/\n/g, " ") : c;
+      html += `<span class="tag conn" data-node="${c}" style="cursor:pointer">${label}</span>`;
+    });
+    html += `</div>`;
+  }
+
+  sideContent.innerHTML = html;
+
+  // Click on connection tag → focus that node
+  sideContent.querySelectorAll(".tag.conn").forEach(el => {
+    el.addEventListener("click", () => {
+      const target = el.dataset.node;
+      network.selectNodes([target]);
+      network.focus(target, { scale: 1.1, animation: { duration: 400, easingFunction: "easeInOutQuad" } });
+      renderSidebar(target);
+    });
+  });
+}
+
+network.on("selectNode", params => {
+  if (params.nodes.length) renderSidebar(params.nodes[0]);
+});
+network.on("deselectNode", () => {
+  sidebar.classList.add("empty");
+});
+
+// ── Fit on load ─────────────────────────────────────────────────
+network.once("stabilized", () => network.fit({ animation: true }));
+</script>
+</body>
+</html>

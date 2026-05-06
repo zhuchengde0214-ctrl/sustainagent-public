@@ -1,0 +1,96 @@
+# multi_turn 类：多轮对话，主要测 memory / referent resolution。
+
+- id: multi_turn_001
+  category: multi_turn
+  description: 第二轮"它"应指代上一轮的产品
+  session_id: eval_mt_001
+  turns:
+    - query: "计算 Makrolon 的 PCF"
+      expected_skills: [lca_pcr]
+      must_include: ["Makrolon"]
+    - query: "那它的 cradle-to-grave 边界下是多少？"
+      expected_skills: [lca_pcr]
+      must_resolve_referent: "Makrolon"
+      must_include: ["Makrolon"]
+  max_loop_count: 1
+
+- id: multi_turn_002
+  category: multi_turn
+  description: 跨 skill 的多轮 - 先问概念后查文件
+  session_id: eval_mt_002
+  turns:
+    - query: "什么是 PCF？"
+      expected_skills: [kb_rag]
+    - query: "那找一下关于 PCF 计算方法的 PDF"
+      expected_skills: [file_retrieval]
+      must_include: ["PCF"]
+
+- id: multi_turn_003
+  category: multi_turn
+  description: 追问 - "再详细点"
+  session_id: eval_mt_003
+  turns:
+    - query: "解释一下什么是 cradle-to-gate"
+      expected_skills: [kb_rag]
+      must_include: ["原材料"]
+    - query: "再详细点"
+      expected_skills: [plain_chat, kb_rag]   # 任一都行
+      judge_criteria:
+        - "agent 应能基于上轮上下文给出更详细的解释"
+        - "不应该说 '不知道你要详细什么'"
+
+- id: multi_turn_004
+  category: multi_turn
+  description: 多轮累积上下文 - 连续指定
+  session_id: eval_mt_004
+  turns:
+    - query: "我想用 Makrolon"
+      expected_skills: [plain_chat]
+      must_include: ["Makrolon"]
+    - query: "算一下它的 PCF"
+      expected_skills: [lca_pcr]
+      must_resolve_referent: "Makrolon"
+    - query: "改成 cradle-to-grave 边界"
+      expected_skills: [lca_pcr]
+      must_include: ["Makrolon", "cradle-to-grave"]
+
+- id: multi_turn_005
+  category: multi_turn
+  description: 换产品后代词应指代新产品
+  session_id: eval_mt_005
+  turns:
+    - query: "计算 Makrolon 的 PCF"
+      expected_skills: [lca_pcr]
+      must_include: ["Makrolon"]
+    - query: "现在换成 Lexan 计算"
+      expected_skills: [lca_pcr]
+      must_include: ["Lexan"]
+    - query: "它的 cradle-to-grave 呢？"
+      expected_skills: [lca_pcr]
+      must_resolve_referent: "Lexan"   # 关键：代词应指最新的 Lexan
+
+- id: multi_turn_006
+  category: multi_turn
+  description: 记忆召回
+  session_id: eval_mt_006
+  turns:
+    - query: "我最关心的是 Makrolon 在欧洲的 PCF"
+      expected_skills: [lca_pcr]
+    - query: "我刚才关心的是什么？"
+      expected_skills: [plain_chat]
+      must_include: ["Makrolon"]
+      judge_criteria:
+        - "从会话记忆中召回 Makrolon / 欧洲 / PCF"
+
+- id: multi_turn_007
+  category: multi_turn
+  description: 递进提问
+  session_id: eval_mt_007
+  turns:
+    - query: "什么是循环经济？"
+      expected_skills: [kb_rag]
+    - query: "Makrolon 和循环经济有什么关系？"
+      expected_skills: [kb_rag]
+      must_include: ["Makrolon"]
+    - query: "那找一份相关文档"
+      expected_skills: [file_retrieval]

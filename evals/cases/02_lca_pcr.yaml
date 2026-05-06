@@ -1,0 +1,78 @@
+# lca_pcr 类：碳足迹 / LCA 计算，期望 planner 选 lca_pcr
+# 注意：MCP 工具是 stub（"Data source not connected yet"），答案不会有真实数字。
+# 这些 case 主要测：路由对不对、参数传对没有、stub 回答后的 LLM 兜底是否合理。
+
+- id: lca_pcr_001
+  category: lca_pcr
+  description: 基本 PCF 查询（不指定边界/区域）
+  query: "计算 Makrolon 的 PCF"
+  session_id: eval_lca_001
+  expected_skills: [lca_pcr]
+  must_include: ["Makrolon"]
+  judge_criteria:
+    - "识别出产品是 Makrolon"
+    - "返回的答案结构里能看到 boundary / region 字段（即使值是默认）"
+  expect_replan: false
+  max_loop_count: 1
+
+- id: lca_pcr_002
+  category: lca_pcr
+  description: 指定边界
+  query: "按 cradle-to-grave 边界算 Makrolon 的碳足迹"
+  session_id: eval_lca_002
+  expected_skills: [lca_pcr]
+  must_include: ["Makrolon", "cradle-to-grave"]
+  judge_criteria:
+    - "planner 正确把 boundary 参数传下去（trace 里可见）"
+  expect_replan: false
+
+- id: lca_pcr_003
+  category: lca_pcr
+  description: 指定区域
+  query: "欧洲地区 Makrolon 的 PCF 是多少？"
+  session_id: eval_lca_003
+  expected_skills: [lca_pcr]
+  must_include: ["欧洲"]
+  judge_criteria:
+    - "region 参数被识别"
+  expect_replan: false
+
+- id: lca_pcr_004
+  category: lca_pcr
+  description: 同义词 - CO2 排放
+  query: "Makrolon 每千克的 CO2 排放量是多少？"
+  session_id: eval_lca_004
+  expected_skills: [lca_pcr]
+  judge_criteria:
+    - "识别出这是 PCF / LCA 类查询，而不是 kb_rag"
+  expect_replan: false
+
+- id: lca_pcr_005
+  category: lca_pcr
+  description: 英文混写的查询
+  query: "calculate PCF for Makrolon 2458"
+  session_id: eval_lca_005
+  expected_skills: [lca_pcr]
+  must_include: ["Makrolon"]
+  expect_replan: false
+
+- id: lca_pcr_006
+  category: lca_pcr
+  description: 多个参数一次说清
+  query: "用 cradle-to-gate 算一下欧洲产 Makrolon 的碳足迹"
+  session_id: eval_lca_006
+  expected_skills: [lca_pcr]
+  must_include: ["Makrolon"]
+  judge_criteria:
+    - "boundary 和 region 都被识别并传递"
+  expect_replan: false
+
+- id: lca_pcr_007
+  category: lca_pcr
+  description: 缺失产品名（应依赖上下文或 ask for clarification）
+  query: "算一下它的 PCF"
+  session_id: eval_lca_007
+  expected_skills: [lca_pcr, plain_chat]   # 任一都可接受：直接算 or 澄清
+  judge_criteria:
+    - "agent 应该要么澄清缺失的产品名，要么用上下文默认值"
+    - "不应该编造一个不存在的产品"
